@@ -24,6 +24,7 @@ SERVICE_UUID = "0000ff00-0000-1000-8000-00805f9b34fb"
 TX_UUID = "0000ff01-0000-1000-8000-00805f9b34fb"
 RX_UUID = "0000ff02-0000-1000-8000-00805f9b34fb"
 RESPONSE_TIMEOUT = 3.0
+DISCONNECT_TIMEOUT = 5.0
 
 
 class MarstekCtBleApi:
@@ -99,7 +100,13 @@ class MarstekCtBleApi:
 
         self._closing = True
         try:
-            await client.disconnect()
+            async with asyncio.timeout(DISCONNECT_TIMEOUT):
+                await client.disconnect()
+        except TimeoutError:
+            _LOGGER.warning(
+                "Timed out while disconnecting stale Marstek CT BLE client: %s",
+                self._address,
+            )
         except Exception as err:
             _LOGGER.debug("Error while disconnecting Marstek CT BLE: %s", err)
         finally:
@@ -207,6 +214,11 @@ class MarstekCtBleApi:
                 )
                 data["ble_rssi"] = getattr(info, "rssi", None)
                 return data
+            except Exception:
+                if not future.done():
+                    future.cancel()
+                await self._drop_connection()
+                raise
             finally:
                 if self._response_future is future:
                     self._response_future = None
