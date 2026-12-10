@@ -39,6 +39,7 @@ class MarstekCtBleApi:
         self._connect_lock = asyncio.Lock()
         self._request_lock = asyncio.Lock()
         self._response_future: asyncio.Future[bytes] | None = None
+        self._request_notification_count = 0
         self._closing = False
 
     @property
@@ -68,6 +69,21 @@ class MarstekCtBleApi:
 
     def _notification(self, _sender: Any, data: bytearray) -> None:
         raw = bytes(data)
+        future = self._response_future
+        pending = future is not None and not future.done()
+        if pending:
+            self._request_notification_count += 1
+
+        # Capture the exact notification delivered by the BLE backend before
+        # validation, including fragments and commands we do not recognize.
+        if _LOGGER.isEnabledFor(logging.DEBUG):
+            _LOGGER.debug(
+                "Marstek CT BLE RX FF02: address=%s len=%d pending=%s raw=%s",
+                self._address,
+                len(raw),
+                pending,
+                raw.hex(" "),
+            )
         try:
             validate_frame(raw)
         except Exception as err:
@@ -80,13 +96,17 @@ class MarstekCtBleApi:
 
         if raw[3] != 0x03:
             _LOGGER.debug(
-                "Ignoring unrelated Marstek CT BLE response cmd=0x%02x", raw[3]
+                "Ignoring unrelated Marstek CT BLE response: address=%s cmd=0x%02x",
+                self._address,
+                raw[3],
             )
             return
 
-        future = self._response_future
         if future is None or future.done():
-            _LOGGER.debug("Ignoring unsolicited Marstek CT Runtime Info response")
+            _LOGGER.debug(
+                "Ignoring unsolicited Marstek CT Runtime Info response: address=%s",
+                self._address,
+            )
             return
         future.set_result(raw)
 
@@ -205,9 +225,31 @@ class MarstekCtBleApi:
 
             future: asyncio.Future[bytes] = asyncio.get_running_loop().create_future()
             self._response_future = future
+            self._request_notification_count = 0
             try:
+                if _LOGGER.isEnabledFor(logging.DEBUG):
+                    _LOGGER.debug(
+                        "Marstek CT BLE TX FF01: address=%s response=False raw=%s",
+                        self._address,
+                        RUNTIME_REQUEST.hex(" "),
+                    )
                 await client.write_gatt_char(tx_char, RUNTIME_REQUEST, response=False)
-                raw = await asyncio.wait_for(future, timeout=RESPONSE_TIMEOUT)
+                _LOGGER.debug(
+                    "Marstek CT BLE write returned: address=%s timeout=%.1fs",
+                    self._address,
+                    RESPONSE_TIMEOUT,
+                )
+                try:
+                    raw = await asyncio.wait_for(future, timeout=RESPONSE_TIMEOUT)
+                except TimeoutError:
+                    _LOGGER.debug(
+                        "Marstek CT BLE response timeout: address=%s timeout=%.1fs "
+                        "notifications=%d",
+                        self._address,
+                        RESPONSE_TIMEOUT,
+                        self._request_notification_count,
+                    )
+                    raise
                 data = parse_ct_runtime(raw)
                 info = async_last_service_info(
                     self._hass, self._address, connectable=True

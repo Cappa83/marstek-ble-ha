@@ -132,6 +132,47 @@ Kürzere Intervalle erhöhen die BLE-Last und sind deshalb bewusst nicht die Sta
 - keine sofortige Retry-Schleife bei Fehlern
 - letzte gültige Werte bleiben bei einzelnen fehlgeschlagenen Abfragen erhalten
 
+### CT002: BLE-Diagnose bei Timeouts (z. B. Firmware 104)
+
+Für die Untersuchung von [Issue #2](https://github.com/Cappa83/marstek-ble-ha/issues/2)
+kann das CT002-Rohdatenlogging vorübergehend aktiviert werden. In Home Assistant
+unter **Entwicklerwerkzeuge → Aktionen** ausführen:
+
+```yaml
+action: logger.set_level
+data:
+  custom_components.marstek_ct.ble_api: debug
+```
+
+Alternativ für Diagnose bereits ab dem Start in `configuration.yaml` unter
+`logger.logs` den Eintrag `custom_components.marstek_ct.ble_api: debug` ergänzen
+(bestehende Logger-Konfiguration beibehalten, anschließend Home Assistant neu starten).
+
+Nach der Aktivierung mehrere Abfragen erfassen:
+
+- `TX FF01`: versuchter Request `73 05 23 03 56` (write without response).
+- `write returned`: der GATT-Schreibaufruf ist zurückgekehrt, kein Nachweis einer
+  Bestätigung durch das Gerät.
+- `RX FF02`: vollständige Bytes jeder vom BLE-Backend gelieferten Notification
+  vor der Validierung, mit Länge, Geräteadresse und offenem Antwort-Future
+  (`pending=True/False`).
+- `response timeout`: Anzahl der während der offenen Anfrage beobachteten
+  Notifications; `0` bedeutet, dass keine beim Handler angekommen ist, nicht
+  zwingend, dass das Gerät nichts gesendet hat.
+
+Gültige abweichende Kommandos werden weiterhin ignoriert; ungültige Frames
+werden weiterhin auf WARNING-Ebene protokolliert. Die Antwortfrist von drei
+Sekunden nach dem GATT-Schreibaufruf, der Request und der Parser bleiben
+unverändert. Das Runtime-Info-Layout wurde mit HME-4 v124 validiert;
+Kompatibilität mit Firmware 104 ist noch nicht nachgewiesen.
+
+Für einen Fehlerbericht die zusammenhängenden Logzeilen inklusive Zeitstempel
+mehrerer Abfragen, Firmware, HA-/ESPHome-Version und Proxy-Typ bereitstellen.
+Die Rohdaten können Gerätekennungen oder Messwerte enthalten; vor einer
+öffentlichen Weitergabe auf sensible Inhalte prüfen. Anschließend den
+vorherigen Logger-Level wiederherstellen (z. B. `info`), bzw. den temporären
+YAML-Eintrag entfernen.
+
 ### Installation mit HACS
 
 Bis das Repository im Standard-HACS-Verzeichnis gelistet ist, wird es als benutzerdefiniertes Repository hinzugefügt:
@@ -283,6 +324,47 @@ Shorter intervals increase BLE traffic and are intentionally not the default.
 - each device receives one BMS request and is disconnected afterwards
 - no immediate retry loop after failures
 - last valid values are retained across isolated failed polls
+
+### CT002: BLE timeout diagnostics (e.g. firmware 104)
+
+For [issue #2](https://github.com/Cappa83/marstek-ble-ha/issues/2), temporarily
+enable CT002 raw notification logging in Home Assistant under
+**Developer tools → Actions**:
+
+```yaml
+action: logger.set_level
+data:
+  custom_components.marstek_ct.ble_api: debug
+```
+
+To capture startup as well, alternatively add
+`custom_components.marstek_ct.ble_api: debug` under `logger.logs` in
+`configuration.yaml` (preserve the existing logger configuration, then restart
+Home Assistant).
+
+Capture several polling attempts:
+
+- `TX FF01`: attempted request `73 05 23 03 56` (write without response).
+- `write returned`: the GATT write call returned; this is not an acknowledgement
+  from the device.
+- `RX FF02`: complete bytes of each notification delivered by the BLE backend
+  before validation, with length, device address and whether a response future
+  is pending (`pending=True/False`).
+- `response timeout`: number of notifications observed while the request was
+  pending; `0` means none reached the handler, not necessarily that the device
+  transmitted nothing.
+
+Valid responses with unrelated commands are still ignored. Invalid frames
+retain their existing WARNING-level logging. The three-second response timeout
+after the GATT write, request and parser remain unchanged. The Runtime Info
+layout was validated on HME-4 v124; firmware 104 compatibility is not yet
+verified.
+
+For a bug report, provide consecutive log lines with timestamps for several
+polls, firmware, HA/ESPHome versions and proxy type. Raw data may contain device
+identifiers or measurements; review it for sensitive information before sharing
+publicly. Afterwards restore the previous logger level (e.g. `info`), or remove
+the temporary YAML entry.
 
 ### Installation with HACS
 
