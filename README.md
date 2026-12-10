@@ -175,7 +175,7 @@ YAML-Eintrag entfernen.
 
 ### Installation mit HACS
 
-Bis das Repository im Standard-HACS-Verzeichnis gelistet ist, wird es als benutzerdefiniertes Repository hinzugefügt:
+Marstek BLE ist im [offiziellen HACS-Verzeichnis](https://github.com/hacs/default/blob/master/integration) enthalten. Suche in HACS nach **Marstek BLE**. Falls die Integration noch nicht in deiner lokalen HACS-Liste erscheint, kannst du sie alternativ als benutzerdefiniertes Repository hinzufügen:
 
 - Repository: `Cappa83/marstek-ble-ha`
 - Typ: `Integration`
@@ -368,7 +368,7 @@ the temporary YAML entry.
 
 ### Installation with HACS
 
-Until the repository is listed in the default HACS store, add it as a custom repository:
+Marstek BLE is listed in the [official HACS directory](https://github.com/hacs/default/blob/master/integration). Search HACS for **Marstek BLE**. If it is not yet visible in your local HACS list, you can alternatively add it as a custom repository:
 
 - Repository: `Cappa83/marstek-ble-ha`
 - Type: `Integration`
