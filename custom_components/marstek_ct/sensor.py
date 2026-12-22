@@ -342,3 +342,15 @@ class MarstekVenusSensor(CoordinatorEntity, SensorEntity):
         data = self.coordinator.data or {}
         device_data = data.get(self._device_key) or {}
         return device_data.get(self.entity_description.key)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Distinguish cached readings from successful BMS samples."""
+        device_data = (self.coordinator.data or {}).get(self._device_key) or {}
+        last_success = device_data.get("last_successful_sample")
+        poll_success = device_data.get("last_poll_success") is True
+        return {
+            "last_successful_sample": last_success,
+            "last_poll_success": poll_success,
+            "sample_is_cached": last_success is not None and not poll_success,
+        }

@@ -71,7 +71,7 @@ class MarstekCtCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
 
 class MarstekVenusCoordinator(
-    DataUpdateCoordinator[dict[str, dict[str, int | None]]]
+    DataUpdateCoordinator[dict[str, dict[str, Any]]]
 ):
     """Poll configured Venus devices at a deliberately slower interval."""
 

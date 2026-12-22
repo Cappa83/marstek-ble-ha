@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timezone
 import logging
 from typing import Any
 
@@ -32,8 +33,14 @@ class MarstekVenusBleApi:
     def __init__(self, hass: HomeAssistant, devices: tuple[VenusDevice, ...]) -> None:
         self._hass = hass
         self._devices = devices
-        self._last: dict[str, dict[str, int | float | None]] = {
-            device.key: {"soc": None, "ble_rssi": None} for device in devices
+        self._last: dict[str, dict[str, Any]] = {
+            device.key: {
+                "soc": None,
+                "ble_rssi": None,
+                "last_successful_sample": None,
+                "last_poll_success": False,
+            }
+            for device in devices
         }
 
     async def _fetch_one(
@@ -142,12 +149,16 @@ class MarstekVenusBleApi:
                 except Exception:
                     pass
 
-    async def async_fetch_all(self) -> dict[str, dict[str, int | float | None]]:
+    async def async_fetch_all(self) -> dict[str, dict[str, Any]]:
         """Read all configured Venus units sequentially, once per polling cycle."""
         for device in self._devices:
             try:
                 values = await self._fetch_one(device)
-                self._last[device.key] = values
+                self._last[device.key] = {
+                    **values,
+                    "last_successful_sample": datetime.now(timezone.utc).isoformat(),
+                    "last_poll_success": True,
+                }
                 _LOGGER.debug(
                     "Marstek Venus %s: soc=%s%% voltage=%sV current=%sA rssi=%s",
                     device.address,
@@ -157,6 +168,7 @@ class MarstekVenusBleApi:
                     values.get("ble_rssi"),
                 )
             except Exception as err:
+                self._last[device.key]["last_poll_success"] = False
                 _LOGGER.warning(
                     "Marstek Venus %s poll failed: %s: %s; keeping last valid values",
                     device.address,
