@@ -132,6 +132,17 @@ Kürzere Intervalle erhöhen die BLE-Last und sind deshalb bewusst nicht die Sta
 - keine sofortige Retry-Schleife bei Fehlern
 - letzte gültige Werte bleiben bei einzelnen fehlgeschlagenen Abfragen erhalten
 
+Venus-Sensoren kennzeichnen die Aktualität je Gerät mit den Attributen
+`last_successful_sample` (UTC-Zeitpunkt der letzten erfolgreichen BMS-Abfrage,
+auch bei unverändertem Messwert), `last_poll_success` (Erfolg der letzten
+abgeschlossenen Abfrage) und `sample_is_cached` (letzter gültiger Messwert
+aus dem Cache nach einem Abfragefehler). Vor der ersten erfolgreichen Abfrage
+ist der Zeitstempel leer und `last_poll_success` ist falsch. Numerische
+Sensorwerte und Entitäts-IDs bleiben kompatibel; Automationen, die frische
+Messwerte benötigen, müssen Erfolg und Zeitstempel jedes benötigten Geräts
+prüfen. Ein numerischer Zustand allein oder ein HA-Zustandszeitstempel
+belegt keine erfolgreiche BLE-Abfrage.
+
 ### CT002: BLE-Diagnose bei Timeouts (z. B. Firmware 104)
 
 Für die Untersuchung von [Issue #2](https://github.com/Cappa83/marstek-ble-ha/issues/2)
@@ -324,6 +335,16 @@ Shorter intervals increase BLE traffic and are intentionally not the default.
 - each device receives one BMS request and is disconnected afterwards
 - no immediate retry loop after failures
 - last valid values are retained across isolated failed polls
+
+Venus sensors expose per-device freshness attributes:
+`last_successful_sample` (UTC time of the last successful BMS poll, even
+when readings do not change), `last_poll_success` (success of the latest
+completed poll), and `sample_is_cached` (a last good sample retained after
+a failed poll). Before the first successful poll, the timestamp is null
+and `last_poll_success` is false. Numeric sensor states and entity IDs remain
+compatible; automations that require fresh data must check both success
+and sample age for every required device. A numeric state or a Home Assistant
+state timestamp alone does not establish a successful BLE poll.
 
 ### CT002: BLE timeout diagnostics (e.g. firmware 104)
 
